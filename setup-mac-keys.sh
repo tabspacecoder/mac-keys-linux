@@ -9,6 +9,7 @@
 # Only the keyboard with DEVICE_ID is remapped. Other keyboards stay as they are.
 set -euo pipefail
 
+SCRIPT_URL="https://raw.githubusercontent.com/tabspacecoder/mac-keys-linux/main/setup-mac-keys.sh"
 DEVICE_ID="${DEVICE_ID:-046d:b377}"   # find yours with: sudo keyd monitor
 CONF="/etc/keyd/mac-keys.conf"
 LEGACY_CONF="/etc/keyd/mac-k380s.conf"   # name used by an earlier version
@@ -143,7 +144,14 @@ if [ "${1:-}" = "--print" ]; then
   exit 0
 fi
 
-[ "$(id -u)" -eq 0 ] || { echo "Run with sudo: sudo bash $0"; exit 1; }
+if [ "$(id -u)" -ne 0 ]; then
+  if [ -f "${BASH_SOURCE[0]:-}" ]; then
+    echo "Run with sudo: sudo DEVICE_ID=$DEVICE_ID bash $0" >&2
+  else
+    echo "Run with sudo: curl -fsSL $SCRIPT_URL | sudo DEVICE_ID=$DEVICE_ID bash" >&2
+  fi
+  exit 1
+fi
 
 if [ "${1:-}" = "--uninstall" ]; then
   rm -f "$CONF" "$LEGACY_CONF"
@@ -154,7 +162,7 @@ fi
 
 if ! command -v keyd >/dev/null 2>&1; then
   if command -v pacman >/dev/null 2>&1; then
-    pacman -S --needed keyd
+    pacman -S --needed keyd </dev/tty
   else
     echo "keyd is not installed. Install it first (see README.md), then re-run this script." >&2
     exit 1
@@ -205,4 +213,8 @@ systemctl enable keyd
 systemctl restart keyd
 echo
 echo "Done. Cmd key = $CMD_KEY. Try Cmd+C, Cmd+V, Cmd+Z, Cmd+Left, Option+Left and Cmd+Tab."
-echo "Undo with: sudo bash $0 --uninstall"
+if [ -f "${BASH_SOURCE[0]:-}" ]; then
+  echo "Undo with: sudo bash $0 --uninstall"
+else
+  echo "Undo with: curl -fsSL $SCRIPT_URL | sudo bash -s -- --uninstall"
+fi

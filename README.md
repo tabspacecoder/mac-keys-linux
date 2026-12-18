@@ -47,8 +47,16 @@ exit. You pass that ID to the script in the next step.
 
 ## 3. Install the shortcuts
 
-Clone this repository and run the setup script with your keyboard's ID in place
-of `046d:b377` (if omitted, `DEVICE_ID` defaults to `046d:b377`):
+Replace `046d:b377` with your keyboard's ID (if omitted, `DEVICE_ID` defaults
+to `046d:b377`).
+
+Direct install from GitHub:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/tabspacecoder/mac-keys-linux/main/setup-mac-keys.sh | sudo DEVICE_ID=046d:b377 bash
+```
+
+Or clone the repository and run it locally:
 
 ```bash
 git clone https://github.com/tabspacecoder/mac-keys-linux.git
@@ -68,6 +76,12 @@ Other modes:
 sudo DEVICE_ID=046d:b377 CMD_KEY=meta bash setup-mac-keys.sh  # skip detection (meta or alt)
 DEVICE_ID=046d:b377 bash setup-mac-keys.sh --print alt        # print the config, change nothing
 sudo bash setup-mac-keys.sh --uninstall                       # remove the config
+```
+
+To uninstall without cloning the repo:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/tabspacecoder/mac-keys-linux/main/setup-mac-keys.sh | sudo bash -s -- --uninstall
 ```
 
 If the keyboard misbehaves, press Backspace + Escape + Enter together to stop
