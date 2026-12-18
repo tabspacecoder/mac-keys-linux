@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # Mac-style keyboard shortcuts for an external keyboard on Linux (GNOME), using keyd.
 #
-#   sudo DEVICE_ID=046d:b377 bash setup-mac-keys.sh               install (asks which key is Cmd)
-#   sudo DEVICE_ID=046d:b377 CMD_KEY=meta bash setup-mac-keys.sh  skip the question (meta or alt)
+#   sudo bash setup-mac-keys.sh                                   install (prompts for keyboard and Cmd key)
+#   sudo DEVICE_ID=046d:b377 CMD_KEY=meta bash setup-mac-keys.sh  skip prompts (meta or alt)
 #   DEVICE_ID=046d:b377 bash setup-mac-keys.sh --print meta       print the config only, no changes
 #   sudo bash setup-mac-keys.sh --uninstall
 #
-# Only the keyboard with DEVICE_ID is remapped. Other keyboards stay as they are.
+# Only the selected keyboard is remapped. Other keyboards stay as they are.
 set -euo pipefail
 
 SCRIPT_URL="https://raw.githubusercontent.com/tabspacecoder/mac-keys-linux/main/setup-mac-keys.sh"
-DEVICE_ID="${DEVICE_ID:-046d:b377}"   # find yours with: sudo keyd monitor
+DEVICE_ID="${DEVICE_ID:-}"   # leave empty to pick interactively
 CONF="/etc/keyd/mac-keys.conf"
 LEGACY_CONF="/etc/keyd/mac-k380s.conf"   # name used by an earlier version
 
@@ -139,16 +139,65 @@ down  = C-S-down
 EOF
 }
 
+list_keyboards() {
+  [ -r /proc/bus/input/devices ] || return 0
+  local id name key_hex key_low seen=" "
+  while IFS=$'\t' read -r id name key_hex; do
+    [ -n "$id" ] || continue
+    id="${id,,}"
+    case "$id" in 0000:0000|0fac:0ade) continue ;; esac
+    case "$name" in "keyd virtual"*) continue ;; esac
+    # Check KEY_Q..KEY_P (bits 16..25) in the lowest 32 bits (works on 32- and 64-bit)
+    # so power buttons, consumer-control endpoints, and hotkeys are excluded.
+    key_low="${key_hex##* }"
+    key_low="${key_low: -8}"
+    if (( (16#${key_low:-0} & 0x03ff0000) == 0x03ff0000 )); then
+      case "$seen" in *" $id "*) continue ;; esac
+      seen="${seen}${id} "
+      printf "%s\t%s\n" "$id" "$name"
+    fi
+  done < <(awk '
+    BEGIN { id=""; name=""; key=""; kbd=0 }
+    /^I: / {
+      v=""; p=""
+      if (match($0, /Vendor=[0-9a-fA-F]+/)) v = substr($0, RSTART+7, RLENGTH-7)
+      if (match($0, /Product=[0-9a-fA-F]+/)) p = substr($0, RSTART+8, RLENGTH-8)
+      id = (v != "" && p != "") ? v ":" p : ""
+    }
+    /^N: Name=/ {
+      name = $0
+      sub(/^N: Name="/, "", name)
+      sub(/"$/, "", name)
+    }
+    /^H: Handlers=/ && $0 ~ /(^|[= ])kbd([ ]|$)/ { kbd=1 }
+    /^B: KEY=/ {
+      key = $0
+      sub(/^B: KEY=/, "", key)
+      sub(/[[:space:]]+$/, "", key)
+    }
+    /^$/ {
+      if (kbd && id != "") printf "%s\t%s\t%s\n", id, name, key
+      id=""; name=""; key=""; kbd=0
+    }
+    END {
+      if (kbd && id != "") printf "%s\t%s\t%s\n", id, name, key
+    }
+  ' /proc/bus/input/devices)
+}
+
 if [ "${1:-}" = "--print" ]; then
+  DEVICE_ID="${DEVICE_ID:-046d:b377}"
   make_conf "${2:-meta}"
   exit 0
 fi
 
 if [ "$(id -u)" -ne 0 ]; then
+  sudo_env=""
+  [ -n "$DEVICE_ID" ] && sudo_env="DEVICE_ID=$DEVICE_ID "
   if [ -f "${BASH_SOURCE[0]:-}" ]; then
-    echo "Run with sudo: sudo DEVICE_ID=$DEVICE_ID bash $0" >&2
+    echo "Run with sudo: sudo ${sudo_env}bash $0" >&2
   else
-    echo "Run with sudo: curl -fsSL $SCRIPT_URL | sudo DEVICE_ID=$DEVICE_ID bash" >&2
+    echo "Run with sudo: curl -fsSL $SCRIPT_URL | sudo ${sudo_env}bash" >&2
   fi
   exit 1
 fi
@@ -168,6 +217,47 @@ if ! command -v keyd >/dev/null 2>&1; then
     exit 1
   fi
 fi
+
+# ---- pick which keyboard to remap
+if [ -z "$DEVICE_ID" ]; then
+  kbd_ids=()
+  kbd_names=()
+  while IFS=$'\t' read -r id name; do
+    kbd_ids+=("$id")
+    kbd_names+=("$name")
+  done < <(list_keyboards)
+
+  if [ "${#kbd_ids[@]}" -gt 0 ]; then
+    echo
+    echo "Select the keyboard to remap:"
+    for i in "${!kbd_ids[@]}"; do
+      printf "  %d) %s (%s)\n" "$((i + 1))" "${kbd_names[$i]}" "${kbd_ids[$i]}"
+    done
+    manual=$((${#kbd_ids[@]} + 1))
+    printf "  %d) Enter vendor:product ID manually\n" "$manual"
+    read -r -p "Choose 1-$manual: " choice </dev/tty
+    if [[ "$choice" =~ ^[0-9]+$ ]] && [ "$choice" -ge 1 ] && [ "$choice" -le "${#kbd_ids[@]}" ]; then
+      DEVICE_ID="${kbd_ids[$((choice - 1))]}"
+    elif [ "$choice" != "$manual" ]; then
+      echo "Cancelled."
+      exit 1
+    fi
+  else
+    echo
+    echo "No keyboards detected automatically."
+  fi
+
+  if [ -z "$DEVICE_ID" ]; then
+    echo "Tip: run 'sudo keyd monitor' in another terminal and press a key to find the ID."
+    read -r -p "Enter keyboard ID (vendor:product, e.g. 046d:b377): " DEVICE_ID </dev/tty
+  fi
+fi
+DEVICE_ID="${DEVICE_ID,,}"
+if ! [[ "$DEVICE_ID" =~ ^[0-9a-f]{4}:[0-9a-f]{4}(:[0-9a-f]+)?$ ]]; then
+  echo "Invalid DEVICE_ID: '$DEVICE_ID' (expected vendor:product, e.g. 046d:b377)" >&2
+  exit 1
+fi
+echo "Using keyboard: $DEVICE_ID"
 
 # ---- work out which key code the keyboard sends for Cmd
 CMD_KEY="${CMD_KEY:-}"

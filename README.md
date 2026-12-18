@@ -2,14 +2,12 @@
 
 Mac-style keyboard shortcuts on Linux (GNOME) for an external keyboard with a
 Command key, using [keyd](https://github.com/rvaiya/keyd). Only the keyboard
-matching `DEVICE_ID` is remapped (defaults to `046d:b377` if omitted). Other
-keyboards are left alone.
+you select during setup is remapped. Other keyboards are left alone.
 
 ## 1. Install keyd
 
-Install `keyd` first so you can use `keyd monitor` in the next step (on
-Arch-based distros, the install script will also install it via `pacman` if you
-skip straight to Step 3 with a known device ID).
+Install and start `keyd` first (on Arch-based distros, the install script will
+also install it via `pacman` if missing).
 
 Arch, CachyOS, Manjaro:
 
@@ -38,22 +36,12 @@ Then start it now and at every boot:
 sudo systemctl enable --now keyd
 ```
 
-## 2. Pick your keyboard
-
-The script remaps one keyboard, chosen by its USB or Bluetooth ID. Find yours
-by running `sudo keyd monitor`, pressing a key on the keyboard, and reading the
-`vendor:product` ID on that line (for example `046d:b377`). Press `Ctrl+C` to
-exit. You pass that ID to the script in the next step.
-
-## 3. Install the shortcuts
-
-Replace `046d:b377` with your keyboard's ID (if omitted, `DEVICE_ID` defaults
-to `046d:b377`).
+## 2. Install the shortcuts
 
 Direct install from GitHub:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/tabspacecoder/mac-keys-linux/main/setup-mac-keys.sh | sudo DEVICE_ID=046d:b377 bash
+curl -fsSL https://raw.githubusercontent.com/tabspacecoder/mac-keys-linux/main/setup-mac-keys.sh | sudo bash
 ```
 
 Or clone the repository and run it locally:
@@ -61,19 +49,21 @@ Or clone the repository and run it locally:
 ```bash
 git clone https://github.com/tabspacecoder/mac-keys-linux.git
 cd mac-keys-linux
-sudo DEVICE_ID=046d:b377 bash setup-mac-keys.sh
+sudo bash setup-mac-keys.sh
 ```
 
-The script asks you to press the Command key to find out whether it sends Super
-or Alt (it depends on the keyboard's OS mode). If `script` (`util-linux`) is
-not installed or `keyd` is not running, it falls back to a manual `1`/`2`
-prompt. It then writes `/etc/keyd/mac-keys.conf` (backing up any existing one),
-checks it, and restarts `keyd`.
+The script lists your connected keyboards so you can pick one (or enter a
+`vendor:product` ID manually, which you can look up with `sudo keyd monitor`
+and exit with `Ctrl+C`). It then asks you to press the Command key to find out
+whether it sends Super or Alt (it depends on the keyboard's OS mode). If
+`script` (`util-linux`) is not installed or `keyd` is not running, it falls
+back to a manual `1`/`2` prompt. Finally, it writes `/etc/keyd/mac-keys.conf`
+(backing up any existing one), checks it, and restarts `keyd`.
 
 Other modes:
 
 ```bash
-sudo DEVICE_ID=046d:b377 CMD_KEY=meta bash setup-mac-keys.sh  # skip detection (meta or alt)
+sudo DEVICE_ID=046d:b377 CMD_KEY=meta bash setup-mac-keys.sh  # skip prompts (meta or alt)
 DEVICE_ID=046d:b377 bash setup-mac-keys.sh --print alt        # print the config, change nothing
 sudo bash setup-mac-keys.sh --uninstall                       # remove the config
 ```
