@@ -1,18 +1,58 @@
 # mac-keys-linux
 
-Mac-style keyboard shortcuts on Linux (GNOME) for a Logitech Pebble K380s,
-using [keyd](https://github.com/rvaiya/keyd). Only the K380s (`046d:b377`) is
-remapped. Other keyboards are left alone.
+Mac-style keyboard shortcuts on Linux (GNOME) for an external keyboard with a
+Command key, using [keyd](https://github.com/rvaiya/keyd). Only the keyboard
+whose ID is set in the script is remapped. Other keyboards are left alone.
 
-## Install
+## 1. Install keyd
+
+The script installs `keyd` for you on Arch-based distros (it uses `pacman`).
+On anything else, install it first.
+
+Arch, CachyOS, Manjaro:
 
 ```bash
-sudo bash setup-mac-keys.sh
+sudo pacman -S keyd
 ```
 
-The script installs `keyd` if needed, asks you to press the Command key to find
-out whether it sends Super or Alt (it depends on the keyboard's OS mode), writes
-`/etc/keyd/mac-k380s.conf` (backing up any existing one), checks it and
+Debian and recent Ubuntu:
+
+```bash
+sudo apt install keyd
+```
+
+Any other distro, build it from source:
+
+```bash
+git clone https://github.com/rvaiya/keyd
+cd keyd
+make && sudo make install
+```
+
+Then start it now and at every boot:
+
+```bash
+sudo systemctl enable --now keyd
+```
+
+## 2. Pick your keyboard
+
+The script remaps one keyboard, chosen by its USB or Bluetooth ID. Find yours
+by running `sudo keyd monitor`, pressing a key on the keyboard, and reading the
+`vendor:product` ID on that line (for example `046d:b377`). You pass it to the
+script in the next step.
+
+## 3. Install the shortcuts
+
+```bash
+sudo DEVICE_ID=046d:b377 bash setup-mac-keys.sh
+```
+
+Use your own keyboard's ID in place of `046d:b377`.
+
+The script asks you to press the Command key to find out whether it sends
+Super or Alt (it depends on the keyboard's OS mode), writes
+`/etc/keyd/mac-keys.conf` (backing up any existing one), checks it and
 restarts `keyd`.
 
 Other modes:
