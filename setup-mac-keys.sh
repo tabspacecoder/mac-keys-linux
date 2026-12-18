@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Mac-style keyboard shortcuts for an external keyboard on Linux (GNOME), using keyd.
 #
-#   sudo bash setup-mac-keys.sh            install (asks which key is Cmd)
-#   sudo CMD_KEY=meta bash setup-mac-keys.sh   skip the question (meta or alt)
-#   bash setup-mac-keys.sh --print meta    print the config only, no changes
+#   sudo DEVICE_ID=046d:b377 bash setup-mac-keys.sh               install (asks which key is Cmd)
+#   sudo DEVICE_ID=046d:b377 CMD_KEY=meta bash setup-mac-keys.sh  skip the question (meta or alt)
+#   DEVICE_ID=046d:b377 bash setup-mac-keys.sh --print meta       print the config only, no changes
 #   sudo bash setup-mac-keys.sh --uninstall
 #
 # Only the keyboard with DEVICE_ID is remapped. Other keyboards stay as they are.
@@ -152,7 +152,14 @@ if [ "${1:-}" = "--uninstall" ]; then
   exit 0
 fi
 
-pacman -Q keyd >/dev/null 2>&1 || pacman -S --needed keyd
+if ! command -v keyd >/dev/null 2>&1; then
+  if command -v pacman >/dev/null 2>&1; then
+    pacman -S --needed keyd
+  else
+    echo "keyd is not installed. Install it first (see README.md), then re-run this script." >&2
+    exit 1
+  fi
+fi
 
 # ---- work out which key code the keyboard sends for Cmd
 CMD_KEY="${CMD_KEY:-}"

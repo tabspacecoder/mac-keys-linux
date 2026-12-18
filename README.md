@@ -2,12 +2,14 @@
 
 Mac-style keyboard shortcuts on Linux (GNOME) for an external keyboard with a
 Command key, using [keyd](https://github.com/rvaiya/keyd). Only the keyboard
-whose ID is set in the script is remapped. Other keyboards are left alone.
+matching `DEVICE_ID` is remapped (defaults to `046d:b377` if omitted). Other
+keyboards are left alone.
 
 ## 1. Install keyd
 
-The script installs `keyd` for you on Arch-based distros (it uses `pacman`).
-On anything else, install it first.
+Install `keyd` first so you can use `keyd monitor` in the next step (on
+Arch-based distros, the install script will also install it via `pacman` if you
+skip straight to Step 3 with a known device ID).
 
 Arch, CachyOS, Manjaro:
 
@@ -27,6 +29,7 @@ Any other distro, build it from source:
 git clone https://github.com/rvaiya/keyd
 cd keyd
 make && sudo make install
+cd ..
 ```
 
 Then start it now and at every boot:
@@ -39,28 +42,32 @@ sudo systemctl enable --now keyd
 
 The script remaps one keyboard, chosen by its USB or Bluetooth ID. Find yours
 by running `sudo keyd monitor`, pressing a key on the keyboard, and reading the
-`vendor:product` ID on that line (for example `046d:b377`). You pass it to the
-script in the next step.
+`vendor:product` ID on that line (for example `046d:b377`). Press `Ctrl+C` to
+exit. You pass that ID to the script in the next step.
 
 ## 3. Install the shortcuts
 
+Clone this repository and run the setup script with your keyboard's ID in place
+of `046d:b377` (if omitted, `DEVICE_ID` defaults to `046d:b377`):
+
 ```bash
+git clone https://github.com/tabspacecoder/mac-keys-linux.git
+cd mac-keys-linux
 sudo DEVICE_ID=046d:b377 bash setup-mac-keys.sh
 ```
 
-Use your own keyboard's ID in place of `046d:b377`.
-
-The script asks you to press the Command key to find out whether it sends
-Super or Alt (it depends on the keyboard's OS mode), writes
-`/etc/keyd/mac-keys.conf` (backing up any existing one), checks it and
-restarts `keyd`.
+The script asks you to press the Command key to find out whether it sends Super
+or Alt (it depends on the keyboard's OS mode). If `script` (`util-linux`) is
+not installed or `keyd` is not running, it falls back to a manual `1`/`2`
+prompt. It then writes `/etc/keyd/mac-keys.conf` (backing up any existing one),
+checks it, and restarts `keyd`.
 
 Other modes:
 
 ```bash
-sudo CMD_KEY=meta bash setup-mac-keys.sh   # skip detection (meta or alt)
-bash setup-mac-keys.sh --print alt         # print the config, change nothing
-sudo bash setup-mac-keys.sh --uninstall    # remove the config
+sudo DEVICE_ID=046d:b377 CMD_KEY=meta bash setup-mac-keys.sh  # skip detection (meta or alt)
+DEVICE_ID=046d:b377 bash setup-mac-keys.sh --print alt        # print the config, change nothing
+sudo bash setup-mac-keys.sh --uninstall                       # remove the config
 ```
 
 If the keyboard misbehaves, press Backspace + Escape + Enter together to stop
@@ -72,7 +79,7 @@ If the keyboard misbehaves, press Backspace + Escape + Enter together to stop
 |---|---|
 | Cmd+C / V / X | Copy, paste, cut (Ctrl+Insert, Shift+Insert, Shift+Delete, so they work in terminals) |
 | Cmd + any other key | Ctrl + that key (undo, redo, select all, find, save, new tab, close tab, quit, preferences) |
-| Cmd+Space | Ctrl+Space (opens the Spotlight GNOME extension) |
+| Cmd+Space | Ctrl+Space (opens a launcher if bound to Ctrl+Space, e.g. a separate Spotlight GNOME extension) |
 | Cmd+Left / Right | Start / end of line (Shift selects) |
 | Cmd+Up / Down | Start / end of document (Shift selects) |
 | Cmd+Backspace | Delete to start of line |
